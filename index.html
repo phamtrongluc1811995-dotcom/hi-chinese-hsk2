@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0f766e">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Hi Chinese HSK 2">
+    <title>Hi Chinese — HSK 3.0 Cấp 2 (Giáo trình New HSK 2 Chuẩn Âm Thanh & Chữ Viết Tay)</title>
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
+    <link rel="stylesheet" href="css/styles.css">
+    <script src="js/vendor/hanzi-writer.min.js"></script>
+</head>
+<body>
+
+<div id="sidebarBackdrop" class="sidebar-backdrop hidden" onclick="toggleMobileSidebar(false)"></div>
+
+<div class="app-layout">
+    <!-- SIDEBAR ĐIỀU HƯỚNG 3 NHÓM (6 CHẾ ĐỘ HỌC THEO ĐÚNG THỨ TỰ YÊU CẦU) -->
+    <aside class="app-sidebar" id="appSidebar">
+        <div class="brand-card">
+            <div class="brand-logo">汉</div>
+            <div>
+                <div class="brand-title">Hi Chinese 3.0</div>
+                <div class="brand-sub">New HSK 2 • 15 Bài • 60 Khóa</div>
+            </div>
+        </div>
+
+        <!-- Tiến độ thuộc từ 5 lần đúng -->
+        <div class="sidebar-progress-card">
+            <div class="sp-top">
+                <span>🎯 Tiến độ thuần thục</span>
+                <span class="sp-pct" id="statPercent">0%</span>
+            </div>
+            <div class="progress-bar-bg">
+                <div class="progress-bar-fill" id="progressBarFill"></div>
+            </div>
+            <div class="sp-stats">
+                <span id="statMastered">Đã thuộc: 0/0</span>
+                <span id="statRemaining">Chưa thuộc: 0</span>
+            </div>
+        </div>
+
+        <!-- Mục 1: Hội Thoại -->
+        <div class="nav-group">
+            <div class="nav-group-label">1. Hội Thoại</div>
+            <div class="nav-list">
+                <button class="nav-item-btn active-nav" data-nav-mode="dialogue" onclick="switchMode('dialogue')">
+                    <span>🎙️ Hội Thoại</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Mục 2: Từ Vựng -->
+        <div class="nav-group">
+            <div class="nav-group-label">2. Từ Vựng</div>
+            <div class="nav-list">
+                <button class="nav-item-btn" data-nav-mode="list" onclick="switchMode('list')">
+                    <span>📖 Từ Vựng</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Mục 3: Các Chức Năng Ôn Tập -->
+        <div class="nav-group">
+            <div class="nav-group-label">3. Các Chức Năng Ôn Tập</div>
+            <div class="nav-list">
+                <button class="nav-item-btn" data-nav-mode="flash" onclick="switchMode('flash')">
+                    <span>🗂️ Thẻ Từ</span>
+                </button>
+                <button class="nav-item-btn" data-nav-mode="match" onclick="switchMode('match')">
+                    <span>🧩 Nối Từ</span>
+                </button>
+                <button class="nav-item-btn" data-nav-mode="quiz" onclick="switchMode('quiz')">
+                    <span>📝 Trắc Nghiệm Chữ</span>
+                </button>
+                <button class="nav-item-btn" data-nav-mode="sentence" onclick="switchMode('sentence')">
+                    <span>🧱 Ghép Câu</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="sidebar-footer">
+            <button class="tool-btn-sm" style="justify-content:center; width:100%; padding:8px;" onclick="toggleMobileSidebar(false); openSettingsModal();">
+                ⚙️ Cài đặt hiển thị & Học tập
+            </button>
+            <button id="sidebarInstallBtn" class="tool-btn-sm pwa-install-btn" style="justify-content:center; width:100%; padding:9px;" onclick="toggleMobileSidebar(false); PwaManager.openModal();">
+                📲 Cài đặt App HSK 2 & Offline
+            </button>
+            <button class="tool-btn-sm" style="justify-content:center; width:100%; padding:8px;" onclick="toggleMobileSidebar(false); openSyncModal();">
+                🔄 Sao lưu & Đồng bộ 2 máy
+            </button>
+        </div>
+    </aside>
+
+    <!-- VÙNG LÀM VIỆC CHÍNH -->
+    <div class="app-main">
+        <!-- THANH ĐIỀU KHIỂN TRÊN CÙNG (SIÊU GỌN 1 HÀNG) -->
+        <header class="workspace-topbar">
+            <div class="topbar-row">
+                <div class="topbar-left">
+                    <button class="mobile-menu-btn" onclick="toggleMobileSidebar()" title="Mở danh mục chế độ học">☰</button>
+                    <div class="mode-select-wrap">
+                        <select id="topbarModeSelect" class="mode-drop-select" onchange="switchMode(this.value)" aria-label="Chọn chế độ học">
+                            <option value="dialogue">🎙️ Hội Thoại</option>
+                            <option value="list">📖 Từ Vựng</option>
+                            <option value="flash">🗂️ Thẻ Từ</option>
+                            <option value="match">🧩 Nối Từ</option>
+                            <option value="quiz">📝 Trắc Nghiệm Chữ</option>
+                            <option value="sentence">🧱 Ghép Câu</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="topbar-controls">
+                    <button class="summary-pill" id="filterSummaryPill" onclick="toggleFilterDrawer()" title="Nhấn để chọn bài học">
+                        📚 Tất cả 15 bài ▾
+                    </button>
+
+                    <button id="openSettingsBtn" class="tool-btn-sm settings-trigger-btn" onclick="openSettingsModal()" title="Cài đặt Font chữ, Cỡ chữ, Sáng/Tối & Đồng bộ">
+                        ⚙️ <span>Cài đặt</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- NGĂN CHỌN BÀI HỌC -->
+            <div id="filterDrawer" class="filter-drawer hidden">
+                <div class="filter-row-top">
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <span style="font-weight:800; font-size:0.9rem; color:var(--text);">📚 Chọn bài học (New HSK 2):</span>
+                        <span id="rangeWordCountBadge" style="font-size:0.82rem; color:var(--teal-text); font-weight:700;"></span>
+                    </div>
+                    <div style="display:flex; gap:6px; align-items:center;">
+                        <button id="toggleAllLessonsBtn" class="btn-soft-sm" onclick="toggleAllLessons()">☐ Hủy chọn tất cả</button>
+                        <button class="tool-btn-sm" onclick="toggleFilterDrawer()">Đóng ▴</button>
+                    </div>
+                </div>
+                <div class="lesson-checkboxes" id="lessonCheckboxContainer"></div>
+            </div>
+        </header>
+
+        <!-- NỘI DUNG 6 CHẾ ĐỘ HỌC -->
+        <main class="workspace-body">
+
+            <!-- CHẾ ĐỘ 1: HỘI THOẠI (60 BÀI KHÓA CHUẨN GIÁO TRÌNH NEW HSK 2) -->
+            <div id="modeDialogue">
+                <div class="dialogue-toolbar-card">
+                    <div class="dlg-tip-banner">
+                        <span>✨</span>
+                        <span><b>Tương tác chữ viết tay:</b> Nhấn trực tiếp vào <b>bất kỳ chữ Hán nào</b> trong hội thoại bên dưới để xem thứ tự nét bút động, bộ thủ, nghĩa từ và tập viết chấm nét ngay!</span>
+                    </div>
+
+                    <div class="dlg-controls-row">
+                        <div style="display:flex; gap:7px; flex-wrap:wrap; align-items:center;">
+                            <label class="diff-check-label">
+                                <input type="checkbox" id="dlgShowPinyin" checked onchange="toggleDialogueVisibility()"> Hiện Pinyin
+                            </label>
+                            <label class="diff-check-label">
+                                <input type="checkbox" id="dlgShowMeaning" checked onchange="toggleDialogueVisibility()"> Hiện Nghĩa Việt
+                            </label>
+                            <label class="diff-check-label">
+                                <input type="checkbox" id="dlgShowContext" checked onchange="toggleDialogueVisibility()"> Hiện Bối cảnh
+                            </label>
+                        </div>
+
+                        <div style="display:flex; gap:7px; align-items:center; flex-wrap:wrap;">
+                            <select id="dialogueSpeedSelect" style="font-size:0.83rem; font-weight:600;">
+                                <option value="0.75">🐢 Chậm (0.75x)</option>
+                                <option value="0.9">🗣️ Hơi chậm (0.9x)</option>
+                                <option value="1.0" selected>🎙️ Tốc độ gốc (1.0x)</option>
+                                <option value="1.15">⚡ Nhanh (1.15x)</option>
+                            </select>
+                            <button id="playFullDialogueBtn" class="btn-primary-solid" onclick="toggleFullDialogue()">▶ Phát tuần tự</button>
+                        </div>
+                    </div>
+
+                    <div id="dialogueLessonJumpBar" class="dlg-jump-bar"></div>
+                </div>
+
+                <div class="dialogue-box" id="dialogueListContainer"></div>
+            </div>
+
+            <!-- CHẾ ĐỘ 2: TỪ VỰNG -->
+            <div id="modeList" class="hidden">
+                <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:12px;">
+                    <input type="text" id="searchInput" class="search-bar" style="flex:1; min-width:220px;" placeholder="🔍 Tìm nhanh theo chữ Hán, Pinyin, Hán Việt, từ loại, nghĩa hoặc bộ thủ..." oninput="filterListSearch()">
+                    <span id="lookupCountBadge" style="font-size:0.86rem; font-weight:800; color:var(--primary); white-space:nowrap;">0 từ</span>
+                </div>
+                <div class="word-list" id="wordListContainer"></div>
+            </div>
+
+            <!-- CHẾ ĐỘ 3: THẺ TỪ (FLASHCARD) -->
+            <div id="modeFlash" class="hidden">
+                <div id="flashEmptyState" class="empty-state-box hidden">
+                    <p style="font-size:1.05rem; font-weight:700; color:var(--text); margin-bottom:6px;">📭 Chưa chọn bài học nào</p>
+                    <p style="font-size:0.88rem; margin-bottom:12px;">Hãy bấm nút <b>📚 Chọn bài</b> phía trên để chọn ít nhất 1 bài học.</p>
+                    <button class="btn-primary-solid" onclick="openFilterDrawer()">Mở chọn bài học</button>
+                </div>
+                <div id="flashMainWrap">
+                    <div class="flashcard-container">
+                        <div class="flashcard" onclick="flipCard()">
+                            <span class="badge-top-left" id="cardLesson">Bài 1</span>
+                            <div class="top-right-actions" onclick="event.stopPropagation();">
+                                <span class="streak-badge" id="cardStreakBadge">⭐ 0/5 lần đúng</span>
+                                <button class="icon-btn" onclick="animateCurrentWord('cardStrokeContainer', queue[0]?.h, true)" title="Vẽ lại trình tự nét">✍️ Nét</button>
+                                <button class="icon-btn" onclick="speakCurrent()" title="Nghe phát âm chuẩn">🔊 Nghe</button>
+                            </div>
+
+                            <div class="hanzi-box">
+                                <div class="hanzi" id="cardHanzi">就</div>
+                                <div id="cardStrokeContainer" class="stroke-target-group hidden"></div>
+                            </div>
+
+                            <div id="cardBack" class="hidden">
+                                <div class="pinyin" id="cardPinyin">jiù</div>
+                                <div class="meaning" id="cardMeaning">chính (là), thì</div>
+                                <div class="radical-analysis-box" id="cardRadical"></div>
+                            </div>
+                            <div style="font-size:0.8rem; color:var(--muted); margin-top:12px;" id="cardHint">
+                                (Chạm thẻ để lật • Đạt 5 lần đúng liên tiếp = ĐÃ THUỘC • Phím tắt: Space lật, ← Chưa nhớ, → Nhớ)
+                            </div>
+                        </div>
+                    </div>
+                    <div class="action-btns">
+                        <button class="btn-hard" onclick="markCard(false)">❌ Chưa nhớ (Reset về 0)</button>
+                        <button class="btn-easy" onclick="markCard(true)">✅ Nhớ (+1 lần đúng)</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CHẾ ĐỘ 4: NỐI TỪ -->
+            <div id="modeMatch" class="hidden">
+                <div class="box-card">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                        <div style="text-align:left;">
+                            <h3 style="font-size:1.08rem; color:var(--primary);">🧩 Nối từ bên trái với bên phải</h3>
+                            <p style="font-size:0.82rem; color:var(--muted);">Nối đúng +1 lần đúng • Nối sai lập tức reset về 0</p>
+                        </div>
+                        <div style="display:flex; gap:6px; align-items:center;">
+                            <select id="matchModeSelect" onchange="renderMatchingGame()">
+                                <option value="hanzi_vi">Chữ Hán ↔ Nghĩa</option>
+                                <option value="hanzi_py">Chữ Hán ↔ Pinyin</option>
+                                <option value="py_vi">Pinyin ↔ Nghĩa</option>
+                            </select>
+                            <button onclick="renderMatchingGame()">Đổi bộ ↻</button>
+                        </div>
+                    </div>
+                    <div class="match-container">
+                        <div class="match-column" id="matchColLeft"></div>
+                        <div class="match-column" id="matchColRight"></div>
+                    </div>
+                    <div id="matchFeedback" style="margin-top:12px; font-weight:600; min-height:24px;"></div>
+                </div>
+            </div>
+
+            <!-- CHẾ ĐỘ 5: TRẮC NGHIỆM CHỮ -->
+            <div id="modeQuiz" class="hidden">
+                <div class="box-card">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span class="badge-top-left" id="quizLesson" style="position:static;">Bài 1</span>
+                        <span class="streak-badge" id="quizStreakBadge">⭐ 0/5 lần đúng</span>
+                    </div>
+                    <div class="hanzi-box" style="margin: 14px auto; max-width: 480px; min-height: 126px;">
+                        <div class="hanzi" id="quizHanzi" style="font-size: calc(4.2rem * var(--hanzi-scale));">介绍</div>
+                        <div id="quizStrokeContainer" class="stroke-target-group hidden"></div>
+                    </div>
+                    <div style="display:flex; gap:8px; justify-content:center; margin-bottom:8px; flex-wrap:wrap;">
+                        <button onclick="speakText(currentQuizWord.h, 1.0, null, currentQuizWord.l)">🔊 Nghe phát âm</button>
+                        <button onclick="animateCurrentWord('quizStrokeContainer', currentQuizWord.h, true)">✍️ Xem nét chữ</button>
+                    </div>
+                    <div class="quiz-options" id="quizOptions"></div>
+                    <div id="quizFeedback" style="margin-top: 14px; font-weight: 600; min-height: 28px; line-height: 1.5;"></div>
+                    <button id="quizNextBtn" class="next-manual-btn hidden" onclick="renderQuiz()">Đã hiểu — Sang câu tiếp theo ➔</button>
+                </div>
+            </div>
+
+            <!-- CHẾ ĐỘ 6: GHÉP CÂU -->
+            <div id="modeSentence" class="hidden">
+                <div class="box-card">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                        <span class="badge-top-left" id="sentLesson" style="position:static;">Bài 1</span>
+                        <span id="sentCounterBadge" style="font-size:0.82rem; font-weight:700; color:var(--muted);">Câu 1 / 75</span>
+                    </div>
+                    <h3 id="sentVi" style="font-size: 1.15rem; margin-bottom: 6px;">Chị ấy đã mời chúng em ăn vịt quay Bắc Kinh.</h3>
+                    <p id="sentPinyinHint" style="color: var(--primary); font-size: 0.95rem; font-weight:700; min-height:22px;"></p>
+
+                    <p style="font-size:0.8rem; color:var(--muted); margin-bottom:4px;">(Chạm trực tiếp vào từ trên khay để gỡ riêng từ đó ra nếu ghép sai):</p>
+                    <div class="sentence-slot" id="sentAnswerSlot"></div>
+                    <div id="sentWordBank" style="display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-bottom:14px;"></div>
+
+                    <div style="display:flex; gap:7px; justify-content:center; flex-wrap:wrap;">
+                        <button onclick="undoLastWord()" style="background:var(--danger-soft); border-color:var(--danger-border); color:var(--danger-text);">↩ Bỏ 1 từ</button>
+                        <button onclick="clearSentence()">↺ Làm lại</button>
+                        <button onclick="togglePinyinHint()">💡 Gợi ý Pinyin</button>
+                        <button onclick="speakSentence()">🔊 Nghe cả câu</button>
+                        <button onclick="prevSentence()">⬅ Trước</button>
+                        <button class="btn-primary-solid" onclick="nextSentence()">Câu tiếp ➔</button>
+                    </div>
+                    <div id="sentFeedback" style="margin-top: 14px; font-weight: 600; min-height: 24px;"></div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+</div>
+
+<!-- POPUP XEM NÉT CHỮ & TẬP VIẾT CHẤM NÉT KHI NHẤN VÀO BẤT KỲ CHỮ HÁN NÀO -->
+<div id="charInspectorModal" class="modal-backdrop hidden" onclick="StrokeInspector.close(event)">
+    <div class="modal-card" id="charInspectorCard" style="max-width:530px;" onclick="event.stopPropagation()">
+        <button class="modal-close-btn" onclick="StrokeInspector.close()" title="Đóng (Esc)">✕</button>
+
+        <div style="display:flex; justify-content:center; align-items:center; gap:8px; margin-bottom:4px;">
+            <span class="badge-top-left" id="inspLessonBadge" style="position:static;">Bài 1</span>
+            <span class="streak-badge" id="inspStrokeCountBadge">🖌️ Nét chữ</span>
+        </div>
+
+        <div id="inspSentenceStrip" class="insp-sentence-strip"></div>
+        <div id="inspMainCharTitle" class="insp-header-char"></div>
+
+        <div class="write-mode-switch" style="margin-bottom:6px;">
+            <button id="inspModeAnimBtn" class="active" onclick="StrokeInspector.setMode('animate')">🎬 Xem thứ tự nét</button>
+            <button id="inspModeQuizBtn" onclick="StrokeInspector.setMode('quiz')">🎯 Tự viết thử ngay</button>
+        </div>
+
+        <div id="inspStrokeStage" class="tianzige-stage"></div>
+        <div id="inspStrokeStatus" style="font-size:0.79rem; color:var(--muted); min-height:18px; margin-bottom:6px;"></div>
+
+        <div class="modal-top-action-dock">
+            <div class="modal-nav-bar top-dock-nav">
+                <button id="inspPrevCharBtn" class="modal-nav-btn" onclick="StrokeInspector.prevChar()">⬅ Chữ trước</button>
+                <span id="inspPosCounter" class="modal-nav-counter">Chữ 1 / 5</span>
+                <button id="inspNextCharBtn" class="modal-nav-btn" onclick="StrokeInspector.nextChar()">Chữ tiếp ➔</button>
+            </div>
+            <div style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap;">
+                <button class="btn-soft-sm" onclick="StrokeInspector.replay()">↻ Vẽ lại nét</button>
+                <button class="btn-soft-sm" onclick="StrokeInspector.speakChar()">🔊 Nghe chữ</button>
+                <button class="btn-soft-sm" id="inspSpeakSentenceBtn" onclick="StrokeInspector.speakSentence()">🔊 Nghe cả câu</button>
+            </div>
+        </div>
+
+        <div id="inspDetailBox" class="insp-detail-box"></div>
+        <p style="font-size:0.73rem; color:var(--muted); margin-top:4px;">Phím tắt: <b>← / →</b> chuyển chữ • <b>Space</b> vẽ lại • <b>R</b> nghe đọc</p>
+    </div>
+</div>
+
+<!-- MODAL CHI TIẾT TỪ VỰNG -->
+<div id="strokeDetailModal" class="modal-backdrop hidden" onclick="closeStrokeModal(event)">
+    <div class="modal-card" id="strokeModalCard" onclick="event.stopPropagation()">
+        <button class="modal-close-btn" onclick="closeStrokeModal()" title="Đóng (Esc)">✕</button>
+        <div style="display:flex; justify-content:center; align-items:center; gap:8px; margin-bottom:4px;">
+            <span class="badge-top-left" id="modalWordLesson" style="position:static;">Bài 1</span>
+            <span class="streak-badge" id="modalWordStreak">⭐ 0/5</span>
+        </div>
+        <div id="modalWordTitle" style="font-size:1.22rem; color:var(--primary); font-weight:700; margin-bottom:4px;"></div>
+        <div id="modalStrokeBox" class="stroke-target-group" style="margin: 8px auto; min-height: 114px;"></div>
+
+        <div class="modal-top-action-dock">
+            <div class="modal-nav-bar top-dock-nav">
+                <button id="modalPrevBtn" class="modal-nav-btn" onclick="prevModalWord()">⬅ Từ trước</button>
+                <span id="modalPosCounter" class="modal-nav-counter">1 / 214</span>
+                <button id="modalNextBtn" class="modal-nav-btn" onclick="nextModalWord()">Từ sau ➔</button>
+            </div>
+            <div style="display:flex; gap:7px; justify-content:center; flex-wrap:wrap;">
+                <button class="btn-soft-sm" onclick="replayModalStroke()">✍️ Chạy lại nét</button>
+                <button class="btn-soft-sm" onclick="speakModalWord()">🔊 Nghe chuẩn</button>
+                <button class="btn-primary-solid" style="padding:5px 12px; font-size:0.81rem;" onclick="openModalWordPractice()">🎯 Tự viết chấm nét</button>
+            </div>
+        </div>
+
+        <div id="modalRadicalDetail" style="text-align:left; background:var(--teal-soft); border:1px solid var(--teal-border); padding:10px 12px; border-radius:10px; font-size:0.85rem; color:var(--teal-text); line-height:1.45; margin-top:8px;"></div>
+    </div>
+</div>
+
+<!-- MODAL TRA CỨU BỘ THỦ KHANG HY (MỞ KHI BẤM VÀO BẤT KỲ THẺ BỘ THỦ NÀO TRONG HỘP CHIẾT TỰ) -->
+<div id="radicalDetailModal" class="modal-backdrop hidden" onclick="closeRadicalModal(event)">
+    <div class="modal-card" id="radicalModalCard" style="max-width:520px;" onclick="event.stopPropagation()">
+        <button class="modal-close-btn" onclick="closeRadicalModal()" title="Đóng (Esc)">✕</button>
+        <div style="display:flex; justify-content:center; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
+            <span class="badge-top-left" id="radModalIdBadge" style="position:static;">#1 Khang Hy</span>
+            <span class="streak-badge" id="radModalStrokeBadge">1 nét</span>
+            <span class="rad-tier-pill" id="radModalTierBadge">Top 50</span>
+        </div>
+        <div id="radModalTitle" style="font-size:1.22rem; color:var(--primary); font-weight:700; margin-bottom:4px;"></div>
+        <div id="radModalVariantLine" style="font-size:0.82rem; color:var(--warning-text); font-weight:600; margin-bottom:4px;"></div>
+        <div id="radModalFormTabs" class="rad-form-tabs"></div>
+        <div id="radModalStrokeBox" class="rad-stroke-stage"></div>
+        <div id="radModalStrokeNote" style="font-size:0.76rem; color:var(--muted); min-height:16px; margin-bottom:6px;"></div>
+
+        <div class="modal-top-action-dock">
+            <div class="modal-nav-bar top-dock-nav">
+                <button id="radModalPrevBtn" class="modal-nav-btn" onclick="prevRadicalModal()">⬅ Bộ trước</button>
+                <span id="radModalPosCounter" class="modal-nav-counter">1 / 214</span>
+                <button id="radModalNextBtn" class="modal-nav-btn" onclick="nextRadicalModal()">Bộ sau ➔</button>
+            </div>
+            <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+                <button class="btn-soft-sm" onclick="replayRadicalModalStroke()">✍️ Chạy lại nét</button>
+                <button class="btn-soft-sm" onclick="speakCurrentRadical()">🔊 Nghe bộ thủ</button>
+            </div>
+        </div>
+
+        <div id="radModalMeaningBox" style="text-align:left; background:var(--teal-soft); border:1px solid var(--teal-border); padding:9px 12px; border-radius:10px; font-size:0.88rem; color:var(--teal-text); line-height:1.45; margin:8px 0 10px;"></div>
+        <div class="rad-modal-examples" style="margin-bottom:0;">
+            <div class="rad-modal-examples-title">📝 Ví dụ minh họa (chạm 🔊 để nghe từng từ):</div>
+            <div class="rad-ex-list" id="radModalExamplesList"></div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL CÀI ĐẶT TRUNG TÂM -->
+<div id="settingsModal" class="modal-backdrop hidden" onclick="closeSettingsModal(event)">
+    <div class="modal-card" style="max-width:520px; text-align:left;" onclick="event.stopPropagation()">
+        <button class="modal-close-btn" onclick="closeSettingsModal()" title="Đóng (Esc)">✕</button>
+        <h3 style="color:var(--primary); font-size:1.12rem; margin-bottom:2px;">⚙️ Cài đặt Hiển thị & Học tập (HSK 2)</h3>
+        <p style="font-size:0.79rem; color:var(--muted); margin-bottom:10px;">Lưu độc lập riêng cho HSK 2, không ảnh hưởng dữ liệu HSK 1.</p>
+
+        <div class="sync-section" style="margin-top:6px;">
+            <h4>🎨 1. Giao diện & Font chữ Hán</h4>
+
+            <div class="settings-row">
+                <span class="settings-label">Chế độ màu nền:</span>
+                <button id="themeToggleBtn" class="tool-btn-sm" onclick="toggleTheme()" style="font-weight:700; padding:6px 12px;">
+                    🌙 <span>Chuyển sang Tối</span>
+                </button>
+            </div>
+
+            <div class="settings-row" style="margin-top:10px;">
+                <label class="settings-label" for="settingsFontSelect">Kiểu font chữ Hán:</label>
+                <select id="settingsFontSelect" class="hanzi-font-select settings-select-box" onchange="applyHanziFont(this.value)">
+                    <option value="wenkai">Khải Thư Tập Viết (WenKai)</option>
+                    <option value="klee">Viết Tay Bút Nước (Klee)</option>
+                    <option value="simkai">Khải Thư Giáo Khoa (KaiTi)</option>
+                    <option value="mashan">Bút Lông Tự Nhiên</option>
+                </select>
+            </div>
+
+            <div class="settings-row" style="margin-top:10px;">
+                <span class="settings-label">Cỡ chữ Hán:</span>
+                <div style="display:flex; align-items:center; gap:6px;">
+                    <button class="tool-btn-sm" onclick="adjustHanziScale(-0.08)">A-</button>
+                    <span id="settingsScaleValue" style="font-weight:800; font-size:0.86rem; min-width:48px; text-align:center; color:var(--primary);">105%</span>
+                    <button class="tool-btn-sm" onclick="adjustHanziScale(0.08)">A+</button>
+                    <button class="tool-btn-sm" onclick="applyHanziScale(1.05)" style="font-size:0.75rem;">Mặc định</button>
+                </div>
+            </div>
+
+            <div class="settings-font-preview">
+                <span class="hanzi-font-style" style="font-size:calc(1.75rem * var(--hanzi-scale));">她请我们吃了北京烤鸭！</span>
+            </div>
+        </div>
+
+        <div class="sync-section">
+            <h4>📖 2. Tùy chọn Học tập</h4>
+            <label class="settings-check-row">
+                <input type="checkbox" id="strokeModeCheckbox" onchange="setStrokeOrderMode(this.checked)">
+                <span>🖌️ Tự động vẽ thứ tự nét chữ động trên Thẻ từ & Trắc nghiệm</span>
+            </label>
+            <label class="settings-check-row" style="margin-top:8px;">
+                <input type="checkbox" id="autoAudioToggle" checked onchange="saveUserPreferences()">
+                <span>🔊 Tự động phát âm chuẩn khi lật Thẻ từ</span>
+            </label>
+            <div style="margin-top:10px; padding-top:8px; border-top:1px dashed var(--border); display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span style="font-size:0.8rem; color:var(--muted);">Đặt lại điểm thuộc của các bài đang chọn:</span>
+                <button onclick="resetStreakOfFiltered()" style="color:var(--danger); border-color:var(--danger-border); background:var(--danger-soft); font-size:0.79rem; padding:5px 10px;">
+                    ↺ Reset 5 lần đúng
+                </button>
+            </div>
+        </div>
+
+        <div class="sync-section">
+            <h4>📱 3. Điện thoại, Offline & Đồng bộ 2 máy</h4>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button class="tool-btn-sm pwa-install-btn" style="flex:1; justify-content:center; padding:9px 10px;" onclick="closeSettingsModal(); PwaManager.openModal();">
+                    📲 Cài đặt App & Tải Offline
+                </button>
+                <button class="tool-btn-sm" style="flex:1; justify-content:center; padding:9px 10px; font-weight:700;" onclick="closeSettingsModal(); openSyncModal();">
+                    🔄 Đồng bộ 2 máy
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL ĐỒNG BỘ TIẾN ĐỘ HSK 2 -->
+<div id="syncModal" class="modal-backdrop hidden" onclick="closeSyncModal(event)">
+    <div class="modal-card" style="max-width:540px;" onclick="event.stopPropagation()">
+        <button class="modal-close-btn" onclick="closeSyncModal()" title="Đóng">✕</button>
+        <h3 style="color:var(--primary); font-size:1.12rem; margin-bottom:4px;">🔄 Sao lưu & Đồng bộ Tiến độ HSK 2</h3>
+        <p id="syncStatsLine" style="font-size:0.82rem; color:var(--muted); margin-bottom:8px;">Đang lưu cục bộ riêng cho HSK 2 trên máy này...</p>
+
+        <div class="sync-section">
+            <h4>📤 Bước 1: Xuất tiến độ HSK 2 từ máy này</h4>
+            <p style="font-size:0.8rem; color:var(--muted);">Copy chuỗi mã gọn gửi qua Zalo/tin nhắn sang máy kia, hoặc tải file JSON dự phòng.</p>
+            <textarea id="syncExportCode" class="sync-code-area" readonly></textarea>
+            <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
+                <button class="btn-primary-solid" onclick="copySyncCode()">📋 Copy mã đồng bộ</button>
+                <button onclick="downloadProgressJson()">💾 Tải file .json dự phòng</button>
+            </div>
+        </div>
+
+        <div class="sync-section">
+            <h4>📥 Bước 2: Nhập tiến độ HSK 2 từ máy khác</h4>
+            <div style="display:flex; gap:12px; flex-wrap:wrap; margin:6px 0; font-size:0.82rem;">
+                <label style="cursor:pointer; display:flex; align-items:center; gap:4px;">
+                    <input type="radio" name="syncImportMode" value="merge" checked> <b>Gộp thông minh</b> (giữ điểm cao hơn)
+                </label>
+                <label style="cursor:pointer; display:flex; align-items:center; gap:4px;">
+                    <input type="radio" name="syncImportMode" value="replace"> Ghi đè toàn bộ
+                </label>
+            </div>
+            <textarea id="syncImportCode" class="sync-code-area" placeholder="Dán mã HSK2V1:... hoặc nội dung file JSON vào đây..."></textarea>
+            <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; align-items:center;">
+                <button style="background:var(--success); color:#fff; border:none;" onclick="applySyncCodeImport()">✅ Nạp mã đồng bộ</button>
+                <label style="font-size:0.82rem; padding:7px 11px; border:1px solid var(--border-strong); border-radius:8px; background:var(--card); cursor:pointer; font-weight:600;">
+                    📂 Chọn file .json
+                    <input type="file" id="syncJsonFileInput" accept=".json,application/json" style="display:none;" onchange="importProgressJsonFile(event)">
+                </label>
+            </div>
+        </div>
+
+        <div id="syncStatusMsg" style="margin-top:10px; font-size:0.85rem; font-weight:600; min-height:20px;"></div>
+    </div>
+</div>
+
+<!-- MODAL CÀI ĐẶT ỨNG DỤNG HSK 2 & TẢI TRỌN BỘ OFFLINE -->
+<div id="pwaInstallModal" class="modal-backdrop hidden" onclick="PwaManager.closeModal(event)">
+    <div class="modal-card" style="max-width:540px;" onclick="event.stopPropagation()">
+        <button class="modal-close-btn" onclick="PwaManager.closeModal()" title="Đóng">✕</button>
+        <div style="display:flex; align-items:center; justify-content:center; gap:10px; margin-bottom:6px;">
+            <img src="assets/icons/icon-192.png" alt="Hi Chinese HSK 2" style="width:48px; height:48px; border-radius:12px;">
+            <div style="text-align:left;">
+                <h3 style="color:var(--primary); font-size:1.1rem; line-height:1.2;">Cài đặt Hi Chinese HSK 2</h3>
+                <p style="font-size:0.79rem; color:var(--muted);">Ứng dụng độc lập • Icon xanh ngọc riêng biệt với HSK 1</p>
+            </div>
+        </div>
+
+        <div id="pwaStandaloneBadge" style="font-size:0.84rem; background:var(--primary-soft); border:1px solid var(--primary-border); color:var(--primary); padding:9px 12px; border-radius:10px; margin:8px 0;">
+            📱 Mở trên trình duyệt Chrome Android để cài đặt 1 chạm.
+        </div>
+
+        <div style="background:var(--bg-subtle); border:1px solid var(--border); border-radius:12px; padding:10px; margin-bottom:8px; display:flex; align-items:center; gap:12px; text-align:left;">
+            <img src="assets/icons/qr-install.png" alt="QR Cài App HSK 2" style="width:92px; height:92px; border-radius:8px; border:1px solid var(--border-strong); background:#fff; flex-shrink:0;">
+            <div style="font-size:0.8rem; line-height:1.45;">
+                <b style="color:var(--text);">📷 Quét mã QR bằng điện thoại Android:</b><br>
+                Mở link <a href="https://phamtrongluc1811995-dotcom.github.io/hi-chinese-hsk2/" target="_blank" style="color:var(--primary); word-break:break-all; font-weight:700;">phamtrongluc1811995-dotcom.github.io/hi-chinese-hsk2</a> trên <b>Chrome</b> để bấm <b>Cài đặt ứng dụng</b>.
+            </div>
+        </div>
+
+        <button id="pwaDirectPromptBtn" class="btn-primary-solid hidden" style="width:100%; padding:12px; font-size:0.96rem; margin-bottom:8px; background:#16a34a; border-color:#15803d;" onclick="PwaManager.triggerNativeInstall()">
+            📲 Cài đặt Ứng dụng HSK 2 Vào Điện Thoại Ngay
+        </button>
+
+        <div class="sync-section">
+            <h4>📱 Bước 1: Cách cài ra Màn hình chính điện thoại</h4>
+            <ol class="pwa-step-list">
+                <li>Mở đường dẫn Web App HSK 2 bằng trình duyệt <b>Google Chrome</b> (Android) hoặc <b>Safari</b> (iPhone/iPad).</li>
+                <li>Nhấn nút <b>"📲 Cài App ngay"</b> hoặc chọn <b>"Cài đặt ứng dụng" / "Thêm vào Màn hình chính"</b>.</li>
+                <li>Ứng dụng <b>Hi Chinese HSK 2</b> (biểu tượng màu xanh ngọc) sẽ hoạt động độc lập hoàn toàn bên cạnh App HSK 1.</li>
+            </ol>
+        </div>
+
+        <div class="sync-section">
+            <h4>📥 Bước 2: Tải trọn bộ Âm thanh & Font chữ để học Offline 100%</h4>
+            <p id="pwaOfflineStatusText" style="font-size:0.81rem; color:var(--text-secondary); margin-bottom:8px;">
+                Đang kiểm tra bộ nhớ Offline trên thiết bị...
+            </p>
+            <div class="progress-bar-bg" style="margin-bottom:10px;">
+                <div class="progress-bar-fill" id="pwaOfflineProgressFill" style="width:0%;"></div>
+            </div>
+            <button id="pwaDownloadOfflineBtn" class="btn-primary-solid" style="width:100%; padding:10px;" onclick="PwaManager.downloadOffline()">
+                📥 Tải Trọn Bộ Âm Thanh & 4 Font Chữ HSK 2 Vào Thiết Bị
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- MODULAR SCRIPTS -->
+<script src="js/data.js"></script>
+<script src="js/char-decomp.js"></script>
+<script src="js/hanzi-strokes.js"></script>
+<script src="js/audio-manifest.js"></script>
+<script src="js/audio-engine.js"></script>
+<script src="js/stroke-inspector.js"></script>
+<script src="js/app.js"></script>
+<script src="js/pwa.js"></script>
+</body>
+</html>

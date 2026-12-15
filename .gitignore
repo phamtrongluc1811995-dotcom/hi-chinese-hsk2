@@ -1,0 +1,8 @@
+# Ignore raw source textbooks, archives, old single-file backups, and heavy uncompressed TTFs (WOFF2 is used in production)
+Tai lieu/
+*.rar
+*.zip
+*.pptx
+*.pdf
+HSK1_New_HSK_3.0_Chuan_Giao_Trinh_Master_App_v*.html
+assets/fonts/*.ttf
