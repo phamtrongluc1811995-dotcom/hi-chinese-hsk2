@@ -179,6 +179,7 @@ function getCurrentPreferencesSnapshot() {
         dlgShowPinyin: gChecked('dlgShowPinyin', true),
         dlgShowMeaning: gChecked('dlgShowMeaning', true),
         dlgShowContext: gChecked('dlgShowContext', true),
+        dlgLoop: Boolean(dialogueLoopEnabled),
         matchMode: gVal('matchModeSelect', 'hanzi_vi')
     };
 }
@@ -239,6 +240,10 @@ function applyPreferencesObjectToUI(prefs) {
     setCheck('dlgShowPinyin', prefs.dlgShowPinyin);
     setCheck('dlgShowMeaning', prefs.dlgShowMeaning);
     setCheck('dlgShowContext', prefs.dlgShowContext);
+    if (typeof prefs.dlgLoop === 'boolean') {
+        dialogueLoopEnabled = prefs.dlgLoop;
+        updateDialogueLoopBtnUI();
+    }
     setVal('matchModeSelect', prefs.matchMode);
 
     if (prefs.mode && MODE_META[prefs.mode]) {
@@ -392,6 +397,74 @@ function updateStats() {
 let dialoguePlayToken = 0;
 let isPlayingFullDialogue = false;
 let activeSectionPlayBtn = null;
+let activePlayMode = null; // 'seq' | 'shadow' | 'raw'
+let dialogueLoopEnabled = false;
+let collapsedSectionsSet = new Set();
+let shadowingIntervalId = null;
+
+function updateDialogueLoopBtnUI() {
+    const btn = document.getElementById('dlgLoopToggleBtn');
+    if (!btn) return;
+    btn.classList.toggle('is-active', dialogueLoopEnabled);
+    btn.setAttribute('aria-pressed', dialogueLoopEnabled ? 'true' : 'false');
+    btn.textContent = dialogueLoopEnabled ? '🔁 Lặp lại: BẬT' : '🔁 Lặp lại';
+}
+
+function toggleDialogueLoop() {
+    dialogueLoopEnabled = !dialogueLoopEnabled;
+    updateDialogueLoopBtnUI();
+    saveUserPreferences();
+}
+
+function setDialogueSectionCollapsed(secCard, collapsed) {
+    if (!secCard) return;
+    const secKey = secCard.dataset.secKey;
+    secCard.classList.toggle('is-collapsed', collapsed);
+    if (secKey) {
+        if (collapsed) collapsedSectionsSet.add(secKey);
+        else collapsedSectionsSet.delete(secKey);
+    }
+    const toggleBtn = secCard.querySelector('.section-collapse-btn');
+    if (toggleBtn) {
+        toggleBtn.textContent = collapsed ? '▸' : '▾';
+        toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        toggleBtn.title = collapsed ? 'Mở rộng nội dung bài khóa' : 'Thu gọn nội dung bài khóa';
+    }
+    updateToggleAllSectionsBtnUI();
+}
+
+function toggleDialogueSectionCollapse(secKey, secCard) {
+    const isNowCollapsed = !secCard.classList.contains('is-collapsed');
+    setDialogueSectionCollapsed(secCard, isNowCollapsed);
+}
+
+function expandDialogueSection(secCard) {
+    if (secCard && secCard.classList.contains('is-collapsed')) {
+        setDialogueSectionCollapsed(secCard, false);
+    }
+}
+
+function updateToggleAllSectionsBtnUI() {
+    const btn = document.getElementById('toggleAllSectionsBtn');
+    if (!btn) return;
+    const cards = Array.from(document.querySelectorAll('#dialogueListContainer .dialogue-section-card'));
+    if (cards.length === 0) {
+        btn.textContent = '📂 Thu gọn tất cả';
+        btn.classList.remove('is-active');
+        return;
+    }
+    const allCollapsed = cards.every(c => c.classList.contains('is-collapsed'));
+    btn.textContent = allCollapsed ? '📖 Mở rộng tất cả' : '📂 Thu gọn tất cả';
+    btn.classList.toggle('is-active', allCollapsed);
+}
+
+function toggleAllDialogueSections() {
+    const cards = Array.from(document.querySelectorAll('#dialogueListContainer .dialogue-section-card'));
+    if (cards.length === 0) return;
+    const allCollapsed = cards.every(c => c.classList.contains('is-collapsed'));
+    const targetCollapsed = !allCollapsed;
+    cards.forEach(c => setDialogueSectionCollapsed(c, targetCollapsed));
+}
 
 function renderDialogues(selectedLessons) {
     const container = document.getElementById('dialogueListContainer');
@@ -417,6 +490,7 @@ function renderDialogues(selectedLessons) {
 
     if (activeLessons.length === 0) {
         container.innerHTML = `<div class="empty-state-box">Hãy bấm <b>📚 Chọn bài</b> ở thanh trên để chọn ít nhất 1 bài học nghe hội thoại.</div>`;
+        updateToggleAllSectionsBtnUI();
         return;
     }
 
@@ -446,27 +520,64 @@ function renderDialogues(selectedLessons) {
 
         dObj.sections.forEach(secObj => {
             const sIdx = secObj.section;
+            const secKey = `${lNum}-${sIdx}`;
+            const isCollapsed = collapsedSectionsSet.has(secKey);
+
             const secCard = document.createElement('div');
-            secCard.className = 'dialogue-section-card';
+            secCard.className = 'dialogue-section-card' + (isCollapsed ? ' is-collapsed' : '');
+            secCard.dataset.secKey = secKey;
 
             const secTop = document.createElement('div');
             secTop.className = 'dialogue-section-top';
+
+            const secLeft = document.createElement('div');
+            secLeft.className = 'dialogue-section-left';
+            secLeft.title = 'Nhấn để thu gọn hoặc mở rộng nội dung bài khóa';
+            secLeft.onclick = () => toggleDialogueSectionCollapse(secKey, secCard);
+
+            const collapseBtn = document.createElement('button');
+            collapseBtn.type = 'button';
+            collapseBtn.className = 'section-collapse-btn';
+            collapseBtn.textContent = isCollapsed ? '▸' : '▾';
+            collapseBtn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+            collapseBtn.title = isCollapsed ? 'Mở rộng nội dung bài khóa' : 'Thu gọn nội dung bài khóa';
 
             const pill = document.createElement('span');
             pill.className = 'section-pill';
             pill.textContent = `📘 Bài khóa ${sIdx} (课文 ${sIdx})`;
 
+            const previewMeta = document.createElement('span');
+            previewMeta.className = 'section-meta-preview';
+            const rawCtx = (secObj.context_vi || '').trim();
+            previewMeta.textContent = rawCtx
+                ? `${secObj.lines.length} câu • ${rawCtx}`
+                : `${secObj.lines.length} câu thoại`;
+
+            secLeft.appendChild(collapseBtn);
+            secLeft.appendChild(pill);
+            secLeft.appendChild(previewMeta);
+
             const secBtnsWrap = document.createElement('div');
             secBtnsWrap.className = 'section-actions-group';
 
             const playSecBtn = document.createElement('button');
+            playSecBtn.type = 'button';
             playSecBtn.className = 'section-play-btn';
             playSecBtn.textContent = '▶ Phát từng câu';
             playSecBtn.onclick = () => toggleSectionDialogue(secCard, playSecBtn);
             secBtnsWrap.appendChild(playSecBtn);
 
+            const shadowSecBtn = document.createElement('button');
+            shadowSecBtn.type = 'button';
+            shadowSecBtn.className = 'section-shadow-btn';
+            shadowSecBtn.title = 'Học phát âm Shadowing: nghe từng câu mẫu rồi dừng một nhịp để đọc nhại theo';
+            shadowSecBtn.textContent = '🗣️ Shadowing';
+            shadowSecBtn.onclick = () => toggleSectionShadowing(secCard, shadowSecBtn);
+            secBtnsWrap.appendChild(shadowSecBtn);
+
             if (AudioEngine.hasDialogueSectionTrack(lNum, sIdx)) {
                 const rawTrackBtn = document.createElement('button');
+                rawTrackBtn.type = 'button';
                 rawTrackBtn.className = 'section-raw-btn';
                 rawTrackBtn.title = 'Phát nguyên băng thu âm phòng thu gốc từ file PowerPoint giáo trình';
                 rawTrackBtn.textContent = '💿 Băng gốc liền mạch';
@@ -474,9 +585,12 @@ function renderDialogues(selectedLessons) {
                 secBtnsWrap.appendChild(rawTrackBtn);
             }
 
-            secTop.appendChild(pill);
+            secTop.appendChild(secLeft);
             secTop.appendChild(secBtnsWrap);
             secCard.appendChild(secTop);
+
+            const secBody = document.createElement('div');
+            secBody.className = 'dialogue-section-body';
 
             if (secObj.context_zh || secObj.context_vi) {
                 const ctxBox = document.createElement('div');
@@ -486,7 +600,7 @@ function renderDialogues(selectedLessons) {
                     <div class="dialogue-context-zh">🎬 ${ctxZhHtml}</div>
                     <div class="dialogue-context-vi">${secObj.context_vi}</div>
                 `;
-                secCard.appendChild(ctxBox);
+                secBody.appendChild(ctxBox);
             }
 
             secObj.lines.forEach((line, lineIdx) => {
@@ -551,22 +665,58 @@ function renderDialogues(selectedLessons) {
 
                 row.appendChild(header);
                 row.appendChild(content);
-                secCard.appendChild(row);
+                secBody.appendChild(row);
             });
 
+            secCard.appendChild(secBody);
             lessonWrap.appendChild(secCard);
         });
 
         container.appendChild(lessonWrap);
     });
+
+    updateToggleAllSectionsBtnUI();
+    updateDialogueLoopBtnUI();
 }
 
-function highlightDialogueRow(targetRow) {
-    document.querySelectorAll('.dialogue-line.playing').forEach(el => el.classList.remove('playing'));
+function clearShadowingIndicators() {
+    if (shadowingIntervalId) {
+        clearInterval(shadowingIntervalId);
+        shadowingIntervalId = null;
+    }
+    document.querySelectorAll('.dialogue-line.shadowing-speak').forEach(el => el.classList.remove('shadowing-speak'));
+    document.querySelectorAll('.shadowing-live-bar').forEach(el => el.remove());
+}
+
+function highlightDialogueRow(targetRow, isSpeakPhase = false) {
+    document.querySelectorAll('.dialogue-line.playing, .dialogue-line.shadowing-speak').forEach(el => {
+        el.classList.remove('playing');
+        el.classList.remove('shadowing-speak');
+    });
     if (targetRow) {
-        targetRow.classList.add('playing');
+        const parentSec = targetRow.closest('.dialogue-section-card');
+        if (parentSec) expandDialogueSection(parentSec);
+        targetRow.classList.add(isSpeakPhase ? 'shadowing-speak' : 'playing');
         targetRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
+}
+
+function mountShadowingBar(row, phase, labelText, pct) {
+    document.querySelectorAll('.shadowing-live-bar').forEach(el => el.remove());
+    if (!row) return null;
+    const bar = document.createElement('div');
+    bar.className = `shadowing-live-bar phase-${phase}`;
+    bar.innerHTML = `
+        <div class="shadowing-bar-header">
+            <span class="shadowing-bar-label">${labelText}</span>
+            <span class="shadowing-bar-timer"></span>
+        </div>
+        <div class="shadowing-progress-track">
+            <div class="shadowing-progress-fill" style="width:${pct}%"></div>
+        </div>
+    `;
+    row.appendChild(bar);
+    return bar;
 }
 
 function toggleDialogueVisibility() {
@@ -583,6 +733,8 @@ function stopFullDialogue() {
     dialoguePlayToken++;
     isPlayingFullDialogue = false;
     activeSectionPlayBtn = null;
+    activePlayMode = null;
+    clearShadowingIndicators();
     AudioEngine.stop();
     document.querySelectorAll('.dialogue-line.playing').forEach(el => el.classList.remove('playing'));
     document.querySelectorAll('.dialogue-section-card.playing-raw').forEach(el => el.classList.remove('playing-raw'));
@@ -592,9 +744,18 @@ function stopFullDialogue() {
         topBtn.innerText = '▶ Phát tuần tự';
         topBtn.classList.remove('is-danger');
     }
+    const topShadowBtn = document.getElementById('playShadowingBtn');
+    if (topShadowBtn) {
+        topShadowBtn.innerText = '🗣️ Shadowing';
+        topShadowBtn.classList.remove('is-danger');
+    }
     document.querySelectorAll('.section-play-btn').forEach(b => {
         b.classList.remove('is-playing');
         b.textContent = '▶ Phát từng câu';
+    });
+    document.querySelectorAll('.section-shadow-btn').forEach(b => {
+        b.classList.remove('is-playing');
+        b.textContent = '🗣️ Shadowing';
     });
     document.querySelectorAll('.section-raw-btn').forEach(b => {
         b.classList.remove('is-playing');
@@ -608,29 +769,49 @@ function playRawSectionTrackUI(lesson, section, btn, secCard) {
         return;
     }
     stopFullDialogue();
+    expandDialogueSection(secCard);
     isPlayingFullDialogue = true;
     activeSectionPlayBtn = btn;
+    activePlayMode = 'raw';
+    const myToken = ++dialoguePlayToken;
     btn.classList.add('is-playing');
     btn.textContent = '⏹ Dừng băng gốc';
     secCard.classList.add('playing-raw');
 
-    const rate = parseFloat(document.getElementById('dialogueSpeedSelect').value) || 1.0;
-    AudioEngine.playDialogueSectionTrack(lesson, section, rate, () => {
-        stopFullDialogue();
-    });
+    function playOnce() {
+        if (myToken !== dialoguePlayToken || !isPlayingFullDialogue) return;
+        const rate = parseFloat(document.getElementById('dialogueSpeedSelect').value) || 1.0;
+        AudioEngine.playDialogueSectionTrack(lesson, section, rate, () => {
+            if (myToken !== dialoguePlayToken || !isPlayingFullDialogue) return;
+            if (dialogueLoopEnabled) {
+                scheduleTimer(playOnce, 650);
+            } else {
+                stopFullDialogue();
+            }
+        });
+    }
+    playOnce();
 }
 
-function playDialogueSequence(rows, sectionBtn = null) {
+function playDialogueSequence(rows, sectionBtn = null, options = {}) {
     if (!rows || rows.length === 0) return;
+    const isShadowing = Boolean(options.shadowing);
     stopFullDialogue();
 
     isPlayingFullDialogue = true;
     activeSectionPlayBtn = sectionBtn;
+    activePlayMode = isShadowing ? 'shadow' : 'seq';
     const myToken = ++dialoguePlayToken;
 
     if (sectionBtn) {
         sectionBtn.classList.add('is-playing');
-        sectionBtn.textContent = '⏹ Dừng phát';
+        sectionBtn.textContent = isShadowing ? '⏹ Dừng Shadowing' : '⏹ Dừng phát';
+    } else if (isShadowing) {
+        const topShadowBtn = document.getElementById('playShadowingBtn');
+        if (topShadowBtn) {
+            topShadowBtn.innerText = '⏹ Dừng Shadowing';
+            topShadowBtn.classList.add('is-danger');
+        }
     } else {
         const topBtn = document.getElementById('playFullDialogueBtn');
         if (topBtn) {
@@ -643,6 +824,11 @@ function playDialogueSequence(rows, sectionBtn = null) {
     function step() {
         if (myToken !== dialoguePlayToken || !isPlayingFullDialogue) return;
         if (idx >= rows.length) {
+            if (dialogueLoopEnabled) {
+                idx = 0;
+                scheduleTimer(step, 700);
+                return;
+            }
             stopFullDialogue();
             return;
         }
@@ -651,24 +837,75 @@ function playDialogueSequence(rows, sectionBtn = null) {
         const lNum = Number(row.dataset.lesson);
         const sIdx = Number(row.dataset.section);
         const lineIdx = Number(row.dataset.lineIdx);
-        highlightDialogueRow(row);
+
+        clearShadowingIndicators();
+        highlightDialogueRow(row, false);
+
+        const startMs = Date.now();
+        if (isShadowing) {
+            mountShadowingBar(row, 'listen', '🎧 Bước 1/2: Nghe giọng mẫu...', 100);
+        }
 
         AudioEngine.playDialogueLine(lNum, sIdx, lineIdx, row.dataset.tts, rate, () => {
             if (myToken !== dialoguePlayToken || !isPlayingFullDialogue) return;
-            idx++;
-            scheduleTimer(step, 380);
+
+            if (!isShadowing) {
+                idx++;
+                scheduleTimer(step, 380);
+                return;
+            }
+
+            // Shadowing Phase 2: Repeat-aloud countdown proportional to native clip duration
+            const clipMs = Math.max(800, Date.now() - startMs);
+            const repeatMs = Math.max(1800, Math.min(9000, Math.round(clipMs * 1.25 + 650)));
+            const speakStart = Date.now();
+
+            highlightDialogueRow(row, true);
+            const bar = mountShadowingBar(row, 'speak', '🗣️ Bước 2/2: Đến lượt bạn đọc nhại theo...', 100);
+            const timerSpan = bar ? bar.querySelector('.shadowing-bar-timer') : null;
+            const fillEl = bar ? bar.querySelector('.shadowing-progress-fill') : null;
+
+            const updateCountdown = () => {
+                if (myToken !== dialoguePlayToken || !isPlayingFullDialogue) {
+                    clearShadowingIndicators();
+                    return;
+                }
+                const elapsed = Date.now() - speakStart;
+                const remain = Math.max(0, repeatMs - elapsed);
+                const pct = Math.max(0, Math.round((remain / repeatMs) * 100));
+                if (timerSpan) timerSpan.textContent = `${(remain / 1000).toFixed(1)}s`;
+                if (fillEl) fillEl.style.width = `${pct}%`;
+
+                if (remain <= 0) {
+                    clearShadowingIndicators();
+                    idx++;
+                    scheduleTimer(step, 280);
+                }
+            };
+
+            updateCountdown();
+            shadowingIntervalId = setInterval(updateCountdown, 80);
         });
     }
     step();
 }
 
 function toggleFullDialogue() {
-    if (isPlayingFullDialogue && !activeSectionPlayBtn) {
+    if (isPlayingFullDialogue && !activeSectionPlayBtn && activePlayMode === 'seq') {
         stopFullDialogue();
         return;
     }
     const rows = Array.from(document.querySelectorAll('#dialogueListContainer .dialogue-line'));
-    playDialogueSequence(rows, null);
+    playDialogueSequence(rows, null, { shadowing: false });
+}
+
+function toggleFullShadowing() {
+    if (isPlayingFullDialogue && !activeSectionPlayBtn && activePlayMode === 'shadow') {
+        stopFullDialogue();
+        return;
+    }
+    const rows = Array.from(document.querySelectorAll('#dialogueListContainer .dialogue-line'));
+    playDialogueSequence(rows, null, { shadowing: true });
 }
 
 function toggleSectionDialogue(secCard, btn) {
@@ -676,8 +913,19 @@ function toggleSectionDialogue(secCard, btn) {
         stopFullDialogue();
         return;
     }
+    expandDialogueSection(secCard);
     const rows = Array.from(secCard.querySelectorAll('.dialogue-line'));
-    playDialogueSequence(rows, btn);
+    playDialogueSequence(rows, btn, { shadowing: false });
+}
+
+function toggleSectionShadowing(secCard, btn) {
+    if (isPlayingFullDialogue && activeSectionPlayBtn === btn) {
+        stopFullDialogue();
+        return;
+    }
+    expandDialogueSection(secCard);
+    const rows = Array.from(secCard.querySelectorAll('.dialogue-line'));
+    playDialogueSequence(rows, btn, { shadowing: true });
 }
 
 // ===== CHẾ ĐỘ 2: TỪ VỰNG & MODAL CHI TIẾT TỪ =====

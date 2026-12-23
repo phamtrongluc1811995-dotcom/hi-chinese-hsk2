@@ -1,5 +1,5 @@
 // Hi Chinese 3.0 (New HSK 2) — Progressive Web App Service Worker (Isolated HSK 2 Cache)
-const SHELL_CACHE = 'hi-chinese-hsk2-shell-v2.0';
+const SHELL_CACHE = 'hi-chinese-hsk2-shell-v2.1';
 const MEDIA_CACHE = 'hi-chinese-hsk2-media-v2.0';
 
 const CORE_ASSETS = [
