@@ -1,6 +1,6 @@
 // Hi Chinese 3.0 (New HSK 2) — Android / iOS PWA Installer & Full Offline Media Downloader
 (function () {
-    const MEDIA_CACHE = 'hi-chinese-hsk2-media-v1.0';
+    const MEDIA_CACHE = 'hi-chinese-hsk2-media-v2.0';
     let deferredInstallPrompt = null;
     let isDownloadingOffline = false;
 
